@@ -388,6 +388,8 @@ class WanVideoLoraSelect:
                 "blocks":("SELECTEDBLOCKS", ),
                 "low_mem_load": ("BOOLEAN", {"default": False, "tooltip": "Load the LORA model with less VRAM usage, slower loading. This affects ALL LoRAs, not just the current one. No effect if merge_loras is False"}),
                 "merge_loras": ("BOOLEAN", {"default": True, "tooltip": "Merge LoRAs into the model, otherwise they are loaded on the fly. Always disabled for GGUF and scaled fp8 models. This affects ALL LoRAs, not just the current one"}),
+                "auto_balance": ("BOOLEAN", {"default": False, "tooltip": "Automatically balance LoRA strengths so their sum does not exceed a limit"}),
+                "max_total_strength": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1, "tooltip": "Maximum total strength for all LoRAs when auto_balance is enabled"}),
             },
             "hidden": {
                 "unique_id": "UNIQUE_ID",
@@ -400,7 +402,7 @@ class WanVideoLoraSelect:
     CATEGORY = "WanVideoWrapper"
     DESCRIPTION = "Select a LoRA model from ComfyUI/models/loras"
 
-    def getlorapath(self, lora, strength, unique_id, blocks={}, prev_lora=None, low_mem_load=False, merge_loras=True):
+    def getlorapath(self, lora, strength, unique_id, blocks={}, prev_lora=None, low_mem_load=False, merge_loras=True, auto_balance=False, max_total_strength=1.0):
         if not merge_loras:
             low_mem_load = False  # Unmerged LoRAs don't need low_mem_load
         loras_list = []
@@ -454,7 +456,7 @@ class WanVideoLoraSelect:
                 log.warning(f"Error displaying metadata: {e}")
                 pass
 
-        lora = {
+        lora_data = {
             "path": lora_path,
             "strength": strength,
             "name": os.path.splitext(lora)[0],
@@ -463,10 +465,21 @@ class WanVideoLoraSelect:
             "low_mem_load": low_mem_load,
             "merge_loras": merge_loras,
         }
+        
         if prev_lora is not None:
             loras_list.extend(prev_lora)
 
-        loras_list.append(lora)
+        loras_list.append(lora_data)
+
+        # Auto balancing logic
+        if auto_balance and len(loras_list) > 0:
+            total_strength = sum(abs(l["strength"]) for l in loras_list)
+            if total_strength > max_total_strength:
+                scale = max_total_strength / total_strength
+                log.info(f"Auto-balancing LoRAs: total strength {total_strength:.4f} exceeds max {max_total_strength:.4f}. Scaling by {scale:.4f}")
+                for l in loras_list:
+                    l["strength"] = round(l["strength"] * scale, 4)
+
         return (loras_list,)
 
 class WanVideoLoraSelectByName(WanVideoLoraSelect):
@@ -522,7 +535,8 @@ class WanVideoLoraSelectMulti:
                 "blocks":("SELECTEDBLOCKS", ),
                 "low_mem_load": ("BOOLEAN", {"default": False, "tooltip": "Load the LORA model with less VRAM usage, slower loading. No effect if merge_loras is False"}),
                 "merge_loras": ("BOOLEAN", {"default": True, "tooltip": "Merge LoRAs into the model, otherwise they are loaded on the fly. Always disabled for GGUF and scaled fp8 models. This affects ALL LoRAs, not just the current one"}),
-
+                "auto_balance": ("BOOLEAN", {"default": False, "tooltip": "Automatically balance LoRA strengths so their sum does not exceed a limit"}),
+                "max_total_strength": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1, "tooltip": "Maximum total strength for all LoRAs when auto_balance is enabled"}),
             }
         }
 
@@ -534,7 +548,7 @@ class WanVideoLoraSelectMulti:
 
     def getlorapath(self, lora_0, strength_0, lora_1, strength_1, lora_2, strength_2,
                 lora_3, strength_3, lora_4, strength_4, blocks={}, prev_lora=None,
-                low_mem_load=False, merge_loras=True):
+                low_mem_load=False, merge_loras=True, auto_balance=False, max_total_strength=1.0):
         if not merge_loras:
             low_mem_load = False  # Unmerged LoRAs don't need low_mem_load
         loras_list = list(prev_lora) if prev_lora else []
@@ -558,6 +572,16 @@ class WanVideoLoraSelectMulti:
                 "low_mem_load": low_mem_load,
                 "merge_loras": merge_loras,
             })
+
+        # Auto balancing logic
+        if auto_balance and len(loras_list) > 0:
+            total_strength = sum(abs(l["strength"]) for l in loras_list)
+            if total_strength > max_total_strength:
+                scale = max_total_strength / total_strength
+                log.info(f"Auto-balancing Multi-LoRAs: total strength {total_strength:.4f} exceeds max {max_total_strength:.4f}. Scaling by {scale:.4f}")
+                for l in loras_list:
+                    l["strength"] = round(l["strength"] * scale, 4)
+
         if len(loras_list) == 0:
             return None,
         return (loras_list,)
