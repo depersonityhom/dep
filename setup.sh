@@ -5,7 +5,7 @@ source /venv/main/bin/activate
 # --- НАСТРОЙКИ ---
 # Твой новый приватный склад моделей
 MY_HF_REPO="https://huggingface.co/depersonity/wf_local/resolve/main"
-HF_TOKEN="ВАШ_ТОКЕН_ЗДЕСЬ"
+HF_TOKEN="${HF_TOKEN:-ВАШ_ТОКЕН_ЗДЕСЬ}"
 
 # Твой GitHub с нодами
 ALLNODES_REPO="https://github.com/depersonityhom/dep.git"
@@ -19,7 +19,10 @@ CLIP_MODELS=("$MY_HF_REPO/umt5_xxl_fp8_e4m3fn_scaled.safetensors")
 CLIP_VISION_MODELS=("$MY_HF_REPO/clip_vision_h.safetensors")
 VAE_MODELS=("$MY_HF_REPO/wan_2.1_vae.safetensors")
 DIFFUSION_MODELS=("$MY_HF_REPO/Wan2_2-Animate-14B_fp8_scaled_e4m3fn_KJ_v2.safetensors")
-CONTROLNET_MODELS=("$MY_HF_REPO/Wan21_Uni3C_controlnet_fp16.safetensors")
+
+# SAM2 модель (factory3 ищет в models/sam2/, при fp16 добавляет суффикс -fp16)
+# Берём напрямую из Kijai — это оригинальный источник, откуда factory3 скачивает
+SAM2_MODELS=("https://huggingface.co/Kijai/sam2-safetensors/resolve/main/sam2.1_hiera_base_plus-fp16.safetensors")
 
 DETECTION_MODELS=(
     "$MY_HF_REPO/yolov10m.onnx"
@@ -81,7 +84,7 @@ provisioning_get_files "models/clip" "${CLIP_MODELS[@]}"
 provisioning_get_files "models/clip_vision" "${CLIP_VISION_MODELS[@]}"
 provisioning_get_files "models/vae" "${VAE_MODELS[@]}"
 provisioning_get_files "models/diffusion_models" "${DIFFUSION_MODELS[@]}"
-provisioning_get_files "models/controlnet" "${CONTROLNET_MODELS[@]}"
+provisioning_get_files "models/sam2" "${SAM2_MODELS[@]}"
 provisioning_get_files "models/detection" "${DETECTION_MODELS[@]}"
 provisioning_get_files "models/loras" "${LORAS[@]}"
 provisioning_get_files "models/upscale_models" "${UPSCALER_MODELS[@]}"
